@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>END</title>
+
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  background:#000;
+  overflow:hidden;
+  height:100%;
+  color:#ff2a2a;
+  font-family:"MS Mincho","游明朝","Noto Serif CJK JP",serif;
+}
+
+#credits{
+  position:absolute;
+  width:60%;
+  left:20%;
+  text-align:center;
+  white-space:pre-line;
+  line-height:1.8em;
+  font-size:18px;
+}
+
+#center{
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-size:100px;
+  opacity:0;
+  white-space:nowrap;
+}
+</style>
+</head>
+
+<body>
+
+<div id="credits"></div>
+<div id="center">さよなら</div>
+
+<!-- 🎧 最终音频 -->
+<audio id="finalVoice" src="sayonara.wav" preload="auto"></audio>
+
+<script>
+const el = document.getElementById("credits");
+const center = document.getElementById("center");
+const finalVoice = document.getElementById("finalVoice");
+
+const startTime = Date.now();
+const isMobile = /Mobi|Android/i.test(navigator.userAgent);
+
+const base = `[00:00.00] 彷徨 実習授業 夕刻 吐露
+[00:00.07] 無彩色 境界線 白い上履き
+[00:00.13] 歪んだ肉細工
+[00:00.19] 歪んだ肉
+[00:00.23] 焦慮 隙間 落第
+[00:00.29] 狂熱 理性
+[00:00.34] 内臓 羞恥
+[00:00.38] 溜息`.split("\n");
+
+let lines = [];
+for(let i=0;i<(isMobile?5:6);i++) lines = lines.concat(base);
+
+let y = window.innerHeight * 0.7;
+
+/* 音频系统 */
+let audioCtx, noiseNode, gainNode, osc, oscGain;
+let started = false;
+let ended = false;
+let finalVoicePlayed = false;
+
+/* 点击启动（解锁音频） */
+document.addEventListener("click", ()=>{
+  if(started) return;
+
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  let buffer = audioCtx.createBuffer(1, 44100, 44100);
+  let data = buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    data[i] = Math.random()*2-1;
+  }
+
+  noiseNode = audioCtx.createBufferSource();
+  noiseNode.buffer = buffer;
+  noiseNode.loop = true;
+
+  gainNode = audioCtx.createGain();
+  gainNode.gain.value = 0.0001;
+
+  noiseNode.connect(gainNode);
+  gainNode.connect(audioCtx.destination);
+  noiseNode.start();
+
+  osc = audioCtx.createOscillator();
+  osc.frequency.value = 40;
+
+  oscGain = audioCtx.createGain();
+  oscGain.gain.value = 0;
+
+  osc.connect(oscGain);
+  oscGain.connect(audioCtx.destination);
+  osc.start();
+
+  started = true;
+});
+
+/* 💀 播放最终音频 */
+function playFinalSayonara(){
+  finalVoice.currentTime = 0;
+  finalVoice.volume = 1;
+  finalVoice.play().catch(()=>{});
+}
+
+function loop(){
+
+  let raw = (Date.now() - startTime) / 1000;
+  let t = raw * (1 + raw * 0.035);
+  let chaos = t * 0.08;
+
+  let speed = 0.2 + chaos * 0.18;
+  speed += Math.sin(t * 0.8) * 0.05;
+
+  y -= speed;
+  el.style.transform = `translateY(${y}px)`;
+
+  let out = lines.map(line=>{
+    let p = Math.min(0.7, chaos * 0.025);
+    if(Math.random() < p){
+      return "さよなら";
+    }
+    return line;
+  });
+
+  el.innerText = out.join("\n");
+
+  let appear = Math.max(0, (t - 8) * 0.04);
+  center.style.opacity = Math.min(1, appear);
+
+  if(t > 30){
+    let shakeX = Math.sin(t * 1.7) * 0.4;
+    let shakeY = Math.sin(t * 1.2) * 0.3;
+
+    shakeX += (Math.random() - 0.5) * 0.15;
+    shakeY += (Math.random() - 0.5) * 0.15;
+
+    center.style.transform =
+      `translate(-50%,-50%) translate(${shakeX}px, ${shakeY}px)`;
+  }
+
+  if(started){
+    gainNode.gain.value = Math.min(0.03, t * 0.001);
+    oscGain.gain.value = Math.min(0.25, Math.max(0, (t - 18) * 0.015));
+
+    if(t > 35){
+      let pulse = (Math.sin(t * 5) + 1) / 2;
+      gainNode.gain.value *= pulse;
+    }
+  }
+
+  /* 💀 终局 */
+  if(chaos > 3.8){
+
+    el.innerText = Array(35).fill("さよなら").join("\n");
+    center.style.opacity = 1;
+
+    if(started && !ended){
+      noiseNode.stop();
+      osc.stop();
+      ended = true;
+
+      setTimeout(()=>{
+        if(!finalVoicePlayed){
+          playFinalSayonara();
+          finalVoicePlayed = true;
+        }
+      }, 600);
+    }
+
+    y -= 0.02;
+    el.style.transform = `translateY(${y}px)`;
+
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
